@@ -127,10 +127,8 @@ class _MainScaffoldState extends State<MainScaffold> {
           visibility = (current["visibility"] / 1000).toStringAsFixed(1);
           int offset = data["city"]["timezone"];
           isDaytime = DateTime.now().toUtc().add(Duration(seconds: offset)).hour.between(6, 18);
-          // Only add to search history if not already present
           if (!searchHistory.contains(city)) {
             searchHistory.insert(0, city);
-            // Keep only last 5 searches
             if (searchHistory.length > 5) {
               searchHistory.removeLast();
             }
@@ -390,8 +388,8 @@ class _MainScaffoldState extends State<MainScaffold> {
                             color: iconColor.withOpacity(0.1),
                             border: Border.all(color: iconColor.withOpacity(0.2)),
                           ),
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(CupertinoIcons.moon_fill, size: 15, color: iconColor),
+                          padding: const EdgeInsets.all(1),
+                          child: Icon(CupertinoIcons.moon_fill, size: 22, color: iconColor),
                         ),
                         trailing: CupertinoSwitch(
                           activeColor: iconColor,
@@ -407,8 +405,8 @@ class _MainScaffoldState extends State<MainScaffold> {
                             color: iconColor.withOpacity(0.1),
                             border: Border.all(color: iconColor.withOpacity(0.2)),
                           ),
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(CupertinoIcons.paintbrush_fill, size: 15, color: iconColor),
+                          padding: const EdgeInsets.all(1),
+                          child: Icon(CupertinoIcons.paintbrush_fill, size: 22, color: iconColor),
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -434,7 +432,7 @@ class _MainScaffoldState extends State<MainScaffold> {
 
                 const SizedBox(height: 16),
 
-                // UNITS & PREFERENCES SECTION
+                // METRICS SECTION
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: CupertinoListSection.insetGrouped(
@@ -450,7 +448,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                           child: Icon(CupertinoIcons.settings, size: 14, color: iconColor),
                         ),
                         const SizedBox(width: 8),
-                        Text("UNITS & PREFERENCES", style: TextStyle(
+                        Text("METRICS", style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
@@ -464,66 +462,24 @@ class _MainScaffoldState extends State<MainScaffold> {
                     ),
                     children: [
                       CupertinoListTile(
-                        title: Text("Temperature Unit", style: TextStyle(color: mainTextColor)),
-                        subtitle: Text(
-                          isCelsius ? "Celsius (°C)" : "Fahrenheit (°F)",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
-                          ),
-                        ),
+                        title: Text("Metric System", style: TextStyle(color: mainTextColor)),
                         leading: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
                             color: iconColor.withOpacity(0.1),
                             border: Border.all(color: iconColor.withOpacity(0.2)),
                           ),
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(CupertinoIcons.thermometer, size: 15, color: iconColor),
+                          padding: const EdgeInsets.all(1),
+                          child: Icon(CupertinoIcons.thermometer, size: 22, color: iconColor),
                         ),
                         trailing: CupertinoSwitch(
                           activeColor: iconColor,
-                          value: !isCelsius,
+                          value: isCelsius, // ON = Metric, OFF = Imperial
                           onChanged: (value) {
                             setState(() {
-                              isCelsius = !value;
+                              isCelsius = value;
                             });
                           },
-                        ),
-                      ),
-                      CupertinoListTile(
-                        title: Text("Wind Speed Unit", style: TextStyle(color: mainTextColor)),
-                        subtitle: Text(
-                          isCelsius ? "m/s (Metric)" : "km/h (Imperial)",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
-                          ),
-                        ),
-                        leading: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: iconColor.withOpacity(0.1),
-                            border: Border.all(color: iconColor.withOpacity(0.2)),
-                          ),
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(CupertinoIcons.wind, size: 15, color: iconColor),
-                        ),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: CupertinoColors.systemGrey5.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: CupertinoColors.systemGrey4.withOpacity(0.3)),
-                          ),
-                          child: Text(
-                            "Auto",
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
-                            ),
-                          ),
                         ),
                       ),
                     ],
@@ -532,7 +488,7 @@ class _MainScaffoldState extends State<MainScaffold> {
 
                 const SizedBox(height: 16),
 
-                // LOCATION SECTION (SEARCH ONLY)
+                // LOCATION SECTION
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: CupertinoListSection.insetGrouped(
@@ -563,21 +519,14 @@ class _MainScaffoldState extends State<MainScaffold> {
                     children: [
                       CupertinoListTile(
                         title: Text("Search City", style: TextStyle(color: mainTextColor)),
-                        subtitle: Text(
-                          "Current: $city",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
-                          ),
-                        ),
                         leading: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
                             color: iconColor.withOpacity(0.1),
                             border: Border.all(color: iconColor.withOpacity(0.2)),
                           ),
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(CupertinoIcons.search, size: 15, color: iconColor),
+                          padding: const EdgeInsets.all(1),
+                          child: Icon(CupertinoIcons.search, size: 22, color: iconColor),
                         ),
                         trailing: Icon(CupertinoIcons.chevron_right, size: 16, color: CupertinoColors.systemGrey),
                         onTap: _openLocationSearch,
