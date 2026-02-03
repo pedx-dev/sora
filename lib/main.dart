@@ -65,10 +65,18 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(35),
-                child: Image.asset('assets/logo.png', height: 160, width: 160, fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Icon(CupertinoIcons.wind, size: 100, color: iconColor.withOpacity(0.5))),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(35),
+                  color: CupertinoColors.white.withOpacity(0.1),
+                  border: Border.all(color: CupertinoColors.white.withOpacity(0.2)),
+                ),
+                padding: const EdgeInsets.all(20),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(25),
+                  child: Image.asset('assets/logo.png', height: 120, width: 120, fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Icon(CupertinoIcons.wind, size: 80, color: iconColor.withOpacity(0.5))),
+                ),
               ),
               const SizedBox(height: 40),
               const Text("SORA", style: TextStyle(color: CupertinoColors.white, fontSize: 38, fontWeight: FontWeight.w200, letterSpacing: 18)),
@@ -91,6 +99,15 @@ class MainScaffold extends StatefulWidget {
 class _MainScaffoldState extends State<MainScaffold> {
   final CupertinoTabController _tabController = CupertinoTabController();
 
+  String getWindSpeedWithUnit(double speedMps) {
+    if (isCelsius) {
+      return "${speedMps.toStringAsFixed(1)} m/s";
+    } else {
+      double speedKmh = speedMps * 3.6;
+      return "${speedKmh.toStringAsFixed(1)} km/h";
+    }
+  }
+
   Future<void> getWeatherData(String searchCity) async {
     try {
       final uri = "https://api.openweathermap.org/data/2.5/forecast?q=${searchCity.trim()}&appid=$api";
@@ -110,7 +127,14 @@ class _MainScaffoldState extends State<MainScaffold> {
           visibility = (current["visibility"] / 1000).toStringAsFixed(1);
           int offset = data["city"]["timezone"];
           isDaytime = DateTime.now().toUtc().add(Duration(seconds: offset)).hour.between(6, 18);
-          if (!searchHistory.contains(city)) searchHistory.insert(0, city);
+          // Only add to search history if not already present
+          if (!searchHistory.contains(city)) {
+            searchHistory.insert(0, city);
+            // Keep only last 5 searches
+            if (searchHistory.length > 5) {
+              searchHistory.removeLast();
+            }
+          }
         });
       } else if (data["cod"] == "404") {
         _showErrorDialog("City Not Found", " '$searchCity'. Please check the spelling!");
@@ -152,7 +176,6 @@ class _MainScaffoldState extends State<MainScaffold> {
     if (cond.contains("cloud")) return "assets/weather/$folder/clouds.png";
     if (cond.contains("clear")) return "assets/weather/$folder/clear.png";
 
-    // Atmosphere icons (mist, fog, haze)
     return "assets/weather/$folder/atmosphere.png";
   }
 
@@ -160,19 +183,18 @@ class _MainScaffoldState extends State<MainScaffold> {
     String time = isDaytime ? "day" : "night";
     String cond = weatherCondition.toLowerCase();
 
-    // synchronized keywords with getWeatherIcon
     if (cond.contains("thunderstorm")) return "assets/weather/bgs/${time}_thunder.jpg";
     if (cond.contains("rain") || cond.contains("drizzle")) return "assets/weather/bgs/${time}_rain.jpg";
     if (cond.contains("snow")) return "assets/weather/bgs/${time}_snow.jpg";
     if (cond.contains("cloud")) return "assets/weather/bgs/${time}_clouds.jpg";
 
-    // Eto yung alignment para sa "atmosphere.png" icon
     if (cond.contains("mist") || cond.contains("fog") || cond.contains("haze")) {
       return "assets/weather/bgs/${time}atmosphere.jpg";
     }
 
     return "assets/weather/bgs/${time}_clear.jpg";
   }
+
   @override
   void initState() { super.initState(); getWeatherData(city); }
 
@@ -192,7 +214,6 @@ class _MainScaffoldState extends State<MainScaffold> {
     );
   }
 
-  // --- GLASSMORPHISM WRAPPER ---
   Widget _glassMorphic(Widget child) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
@@ -211,6 +232,9 @@ class _MainScaffoldState extends State<MainScaffold> {
   }
 
   Widget _buildHome() {
+    double windSpeedMps = double.tryParse(windSpeed) ?? 0.0;
+    String windDisplay = getWindSpeedWithUnit(windSpeedMps);
+
     return CupertinoPageScaffold(
       child: Stack(
         children: [
@@ -236,7 +260,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                 _glassMorphic(_buildFiveDayForecast()),
                 const SizedBox(height: 25),
                 _sectionTitle("DETAILS"),
-                _buildDetailsGrid(),
+                _buildDetailsGrid(windDisplay),
                 const SizedBox(height: 100),
               ],
             ),
@@ -262,59 +286,312 @@ class _MainScaffoldState extends State<MainScaffold> {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                _buildModernSection("APPEARANCE", [
-                  CupertinoListTile(
-                    title: Text("Dark Mode", style: TextStyle(color: mainTextColor)),
-                    leading: Icon(CupertinoIcons.moon_fill, color: iconColor),
-                    trailing: CupertinoSwitch(activeColor: iconColor, value: isDarkMode, onChanged: (v) => setState(() => isDarkMode = v)),
+                // App Info Card
+                Container(
+                  margin: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: isDarkMode ? const Color(0xFF1C1C1E) : CupertinoColors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: isDarkMode ? CupertinoColors.black.withOpacity(0.3) : CupertinoColors.systemGrey.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                  CupertinoListTile(
-                    title: Text("Theme Color", style: TextStyle(color: mainTextColor)),
-                    leading: Icon(CupertinoIcons.paintbrush_fill, color: iconColor),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: _showColorSheet,
+                  child: Row(
+                    children: [
+                      // App icon in box
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: iconColor.withOpacity(0.1),
+                          border: Border.all(color: iconColor.withOpacity(0.2)),
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: Icon(
+                          CupertinoIcons.cloud_sun_fill,
+                          size: 40,
+                          color: iconColor,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "SORA Weather",
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: mainTextColor,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Feel the rhythm of the sky",
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Version 1.0.0",
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDarkMode ? CupertinoColors.systemGrey3 : CupertinoColors.systemGrey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ]),
-                _buildModernSection("UNITS & PREFERENCES", [
-                  CupertinoListTile(
-                    title: Text("Temperature", style: TextStyle(color: mainTextColor)),
-                    additionalInfo: Text(tempUnit, style: TextStyle(color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2)),
-                    leading: Icon(CupertinoIcons.thermometer, color: iconColor),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: () => _showUnitSheet("Temp"),
+                ),
+
+                // APPEARANCE SECTION
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: CupertinoListSection.insetGrouped(
+                    header: Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(CupertinoIcons.eye_fill, size: 14, color: iconColor),
+                        ),
+                        const SizedBox(width: 8),
+                        Text("APPEARANCE", style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                        )),
+                      ],
+                    ),
+                    backgroundColor: isDarkMode ? CupertinoColors.black : const Color(0xFFF2F2F7),
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1C1C1E) : CupertinoColors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    children: [
+                      CupertinoListTile(
+                        title: Text("Dark Mode", style: TextStyle(color: mainTextColor)),
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(CupertinoIcons.moon_fill, size: 15, color: iconColor),
+                        ),
+                        trailing: CupertinoSwitch(
+                          activeColor: iconColor,
+                          value: isDarkMode,
+                          onChanged: (v) => setState(() => isDarkMode = v),
+                        ),
+                      ),
+                      CupertinoListTile(
+                        title: Text("Theme Color", style: TextStyle(color: mainTextColor)),
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(CupertinoIcons.paintbrush_fill, size: 15, color: iconColor),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: iconColor,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: CupertinoColors.white.withOpacity(0.3)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(CupertinoIcons.chevron_right, size: 16, color: CupertinoColors.systemGrey),
+                          ],
+                        ),
+                        onTap: _showColorSheet,
+                      ),
+                    ],
                   ),
-                  CupertinoListTile(
-                    title: Text("Wind Speed", style: TextStyle(color: mainTextColor)),
-                    additionalInfo: Text(windUnit, style: TextStyle(color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2)),
-                    leading: Icon(CupertinoIcons.wind, color: iconColor),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: () => _showUnitSheet("Wind"),
+                ),
+
+                const SizedBox(height: 16),
+
+                // UNITS & PREFERENCES SECTION
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: CupertinoListSection.insetGrouped(
+                    header: Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(CupertinoIcons.settings, size: 14, color: iconColor),
+                        ),
+                        const SizedBox(width: 8),
+                        Text("UNITS & PREFERENCES", style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                        )),
+                      ],
+                    ),
+                    backgroundColor: isDarkMode ? CupertinoColors.black : const Color(0xFFF2F2F7),
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1C1C1E) : CupertinoColors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    children: [
+                      CupertinoListTile(
+                        title: Text("Temperature Unit", style: TextStyle(color: mainTextColor)),
+                        subtitle: Text(
+                          isCelsius ? "Celsius (°C)" : "Fahrenheit (°F)",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                          ),
+                        ),
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(CupertinoIcons.thermometer, size: 15, color: iconColor),
+                        ),
+                        trailing: CupertinoSwitch(
+                          activeColor: iconColor,
+                          value: !isCelsius,
+                          onChanged: (value) {
+                            setState(() {
+                              isCelsius = !value;
+                            });
+                          },
+                        ),
+                      ),
+                      CupertinoListTile(
+                        title: Text("Wind Speed Unit", style: TextStyle(color: mainTextColor)),
+                        subtitle: Text(
+                          isCelsius ? "m/s (Metric)" : "km/h (Imperial)",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                          ),
+                        ),
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(CupertinoIcons.wind, size: 15, color: iconColor),
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: CupertinoColors.systemGrey5.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: CupertinoColors.systemGrey4.withOpacity(0.3)),
+                          ),
+                          child: Text(
+                            "Auto",
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ]),
-                _buildModernSection("LOCATION", [
-                  CupertinoListTile(
-                    title: Text("Current City", style: TextStyle(color: mainTextColor)),
-                    additionalInfo: Text(city, style: TextStyle(color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2)),
-                    leading: Icon(CupertinoIcons.location_solid, color: iconColor),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: _openLocationSearch,
+                ),
+
+                const SizedBox(height: 16),
+
+                // LOCATION SECTION (SEARCH ONLY)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: CupertinoListSection.insetGrouped(
+                    header: Row(
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(CupertinoIcons.location_solid, size: 14, color: iconColor),
+                        ),
+                        const SizedBox(width: 8),
+                        Text("LOCATION", style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                        )),
+                      ],
+                    ),
+                    backgroundColor: isDarkMode ? CupertinoColors.black : const Color(0xFFF2F2F7),
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? const Color(0xFF1C1C1E) : CupertinoColors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    children: [
+                      CupertinoListTile(
+                        title: Text("Search City", style: TextStyle(color: mainTextColor)),
+                        subtitle: Text(
+                          "Current: $city",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.systemGrey2,
+                          ),
+                        ),
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconColor.withOpacity(0.1),
+                            border: Border.all(color: iconColor.withOpacity(0.2)),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(CupertinoIcons.search, size: 15, color: iconColor),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right, size: 16, color: CupertinoColors.systemGrey),
+                        onTap: _openLocationSearch,
+                      ),
+                    ],
                   ),
-                ]),
+                ),
+
                 const SizedBox(height: 100),
               ],
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildModernSection(String title, List<Widget> children) {
-    return CupertinoListSection.insetGrouped(
-      header: Text(title, style: TextStyle(fontSize: 13, color: isDarkMode ? CupertinoColors.systemGrey : CupertinoColors.black.withOpacity(0.6), fontWeight: FontWeight.w600)),
-      backgroundColor: isDarkMode ? CupertinoColors.black : const Color(0xFFF2F2F7),
-      decoration: BoxDecoration(color: isDarkMode ? const Color(0xFF1C1C1E) : CupertinoColors.white, borderRadius: BorderRadius.circular(12)),
-      children: children,
     );
   }
 
@@ -348,33 +625,103 @@ class _MainScaffoldState extends State<MainScaffold> {
     }).toList()));
   }
 
-  Widget _buildDetailsGrid() => GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.4, children: [
-    _glassMorphic(_detailTile(CupertinoIcons.thermometer, "Feels Like", "${displayTemp(feels_like)}°")),
-    _glassMorphic(_detailTile(CupertinoIcons.drop_fill, "Humidity", "$humidity%")),
-    _glassMorphic(_detailTile(CupertinoIcons.wind, "Wind", "$windSpeed $windUnit")),
-    _glassMorphic(_detailTile(CupertinoIcons.eye_fill, "Visibility", "$visibility km")),
-  ]);
+  Widget _buildDetailsGrid(String windDisplay) => GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      crossAxisSpacing: 15,
+      mainAxisSpacing: 15,
+      childAspectRatio: 1.4,
+      children: [
+        _glassMorphic(_detailTile(CupertinoIcons.thermometer, "Feels Like", "${displayTemp(feels_like)}°")),
+        _glassMorphic(_detailTile(CupertinoIcons.drop_fill, "Humidity", "$humidity%")),
+        _glassMorphic(_detailTile(CupertinoIcons.wind, "Wind", windDisplay)),
+        _glassMorphic(_detailTile(CupertinoIcons.eye_fill, "Visibility", "$visibility km")),
+      ]);
 
   Widget _detailTile(IconData icon, String label, String value) => Container(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-    Icon(icon, color: iconColor, size: 22),
+    Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: CupertinoColors.white.withOpacity(0.1),
+      ),
+      padding: const EdgeInsets.all(6),
+      child: Icon(icon, color: iconColor, size: 20),
+    ),
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: const TextStyle(fontSize: 12, color: CupertinoColors.systemGrey4)),
       Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: CupertinoColors.white)),
     ]),
   ]));
 
-  void _showUnitSheet(String type) {
-    showCupertinoModalPopup(context: context, builder: (context) => CupertinoActionSheet(title: Text("Select $type Unit"), actions: [
-      CupertinoActionSheetAction(child: Text(type == "Temp" ? "Celsius (°C)" : "m/s"), onPressed: () { setState(() { if (type == "Temp") { tempUnit = "Celsius (°C)"; isCelsius = true; } else { windUnit = "m/s"; } }); Navigator.pop(context); }),
-      CupertinoActionSheetAction(child: Text(type == "Temp" ? "Fahrenheit (°F)" : "km/h"), onPressed: () { setState(() { if (type == "Temp") { tempUnit = "Fahrenheit (°F)"; isCelsius = false; } else { windUnit = "km/h"; } }); Navigator.pop(context); }),
-    ], cancelButton: CupertinoActionSheetAction(child: const Text("Cancel"), onPressed: () => Navigator.pop(context))));
-  }
-
   void _showColorSheet() {
-    showCupertinoModalPopup(context: context, builder: (context) => CupertinoActionSheet(title: const Text("App Accent"), actions: presetColors.map((c) => CupertinoActionSheetAction(child: Text("Change Theme", style: TextStyle(color: c)), onPressed: () { setState(() => iconColor = c); Navigator.pop(context); })).toList(), cancelButton: CupertinoActionSheetAction(child: const Text("Cancel"), onPressed: () => Navigator.pop(context))));
+    showCupertinoModalPopup(
+        context: context,
+        builder: (context) => CupertinoActionSheet(
+            title: Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    color: iconColor.withOpacity(0.1),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(CupertinoIcons.paintbrush_fill, color: iconColor, size: 18),
+                ),
+                const SizedBox(width: 8),
+                const Text("Select Theme Color"),
+              ],
+            ),
+            actions: presetColors.map((color) {
+              return CupertinoActionSheetAction(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: CupertinoColors.white.withOpacity(0.3)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(color == CupertinoColors.systemBlue ? "Blue (Default)" :
+                      color == CupertinoColors.systemGreen ? "Green" :
+                      color == CupertinoColors.systemOrange ? "Orange" :
+                      color == CupertinoColors.systemPink ? "Pink" :
+                      color == CupertinoColors.systemPurple ? "Purple" :
+                      color == CupertinoColors.systemRed ? "Red" :
+                      color == CupertinoColors.systemYellow ? "Yellow" :
+                      "Teal"),
+                    ],
+                  ),
+                  onPressed: () {
+                    setState(() => iconColor = color);
+                    Navigator.pop(context);
+                  }
+              );
+            }).toList(),
+            cancelButton: CupertinoActionSheetAction(
+                child: const Text("Cancel"),
+                onPressed: () => Navigator.pop(context)
+            )
+        )
+    );
   }
 
-  void _openLocationSearch() => Navigator.push(context, CupertinoPageRoute(builder: (context) => LocationSearchPage(onSelect: (val) { getWeatherData(val); Navigator.pop(context); _tabController.index = 0; })));
+  void _openLocationSearch() => Navigator.push(
+      context,
+      CupertinoPageRoute(
+          builder: (context) => LocationSearchPage(
+              onSelect: (val) {
+                getWeatherData(val);
+                Navigator.pop(context);
+                _tabController.index = 0;
+              }
+          )
+      )
+  );
 }
 
 extension HourRange on int { bool between(int min, int max) => this >= min && this < max; }
@@ -385,9 +732,38 @@ class LocationSearchPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     TextEditingController ctrl = TextEditingController();
-    return CupertinoPageScaffold(navigationBar: const CupertinoNavigationBar(middle: Text("Select Location")), child: SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.all(15), child: CupertinoSearchTextField(controller: ctrl, onSubmitted: onSelect, placeholder: "Search city...")),
-      Expanded(child: ListView.builder(itemCount: searchHistory.length, itemBuilder: (context, i) => CupertinoListTile(title: Text(searchHistory[i]), leading: const Icon(CupertinoIcons.time), onTap: () => onSelect(searchHistory[i])))),
-    ])));
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(middle: Text("Search City")),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+                padding: const EdgeInsets.all(15),
+                child: CupertinoSearchTextField(
+                    controller: ctrl,
+                    onSubmitted: (value) {
+                      if (value.trim().isNotEmpty) {
+                        onSelect(value);
+                      }
+                    },
+                    placeholder: "Enter city name (e.g., Manila, Tokyo)..."
+                )
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                "Search for any city worldwide to get current weather and 5-day forecast",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: CupertinoColors.systemGrey,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
   }
 }
